@@ -31,7 +31,7 @@
 #define TEMP_WARM_THRESHOLD 16.0    // Above this is considered warm
 
 // Peltier/Relay Configuration
-#define RELAY_ACTIVE_LOW true       // Most relay modules are active-low
+#define RELAY_ACTIVE_LOW false      // Relay module is active-high (fixed: was inverted)
 #define RELAY_DEFAULT_STATE false   // Default relay state (OFF)
 #define PELTIER_CONTROL_NAME "Peltier Cooler"
 
@@ -50,6 +50,14 @@
 
 // Memory Configuration
 #define JSON_BUFFER_SIZE 256
+#define HTML_BUFFER_RESERVE 8192
+#define RESPONSE_BUFFER_RESERVE 256
+
+// Performance Configuration
+#define TEMPERATURE_CACHE_INTERVAL 2000  // Cache temperature for 2 seconds
+#define ENABLE_PROGMEM_HTML true         // Store HTML in program memory
+#define LOOP_DELAY_MS 10                 // Small delay in main loop
+#define REMOVE_VISUAL_EFFECTS true       // Remove CSS animations/transitions for performance
 
 // Safety Features
 #define WATCHDOG_TIMEOUT 60000      // 60 seconds
