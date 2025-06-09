@@ -2,7 +2,7 @@
 #define CONFIG_H
 
 // Device Information
-#define DEVICE_NAME "WineFridge"
+#define DEVICE_NAME "WineGuardian"
 #define DEVICE_VERSION "1.0.0"
 #define WEB_SERVER_PORT 80
 

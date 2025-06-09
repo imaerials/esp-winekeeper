@@ -312,51 +312,351 @@ void handleRoot() {
     <head>
         <meta charset='UTF-8'>
         <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-        <title>Wine Cooler Dashboard</title>
-        <style>
-            body { font-family: 'Segoe UI', Arial, sans-serif; background: linear-gradient(120deg, #f4f4f9 60%, #ede7f6 100%); color: #222; margin: 0; padding: 0; }
-            .dashboard { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 18px; box-shadow: 0 4px 24px rgba(123,31,162,0.10); padding: 2.5em 2em 2em 2em; }
-            h1 { color: #7b1fa2; text-align: center; margin-bottom: 2em; letter-spacing: 1px; }
-            .cards { display: flex; flex-wrap: wrap; gap: 1.5em; justify-content: center; margin-bottom: 2em; }
+        <title>🍷 Wine Cellar Controller</title>        <style>
+            @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@300;400;500;600&display=swap');
+            
+            :root {
+                --wine-burgundy: #722F37;
+                --wine-dark: #4A1E22;
+                --wine-light: #9B4B52;
+                --gold-accent: #D4AF37;
+                --champagne: #F7E7CE;
+                --cork: #8B4513;
+                --glass: rgba(255, 255, 255, 0.95);
+                --shadow-wine: rgba(114, 47, 55, 0.15);
+                --gradient-bg: linear-gradient(135deg, #2C1810 0%, #4A1E22 50%, #722F37 100%);
+            }
+            
+            body { 
+                font-family: 'Inter', 'Segoe UI', Arial, sans-serif; 
+                background: var(--gradient-bg);
+                background-attachment: fixed;
+                color: #fff; 
+                margin: 0; 
+                padding: 0; 
+                min-height: 100vh;
+                position: relative;
+            }
+            
+            body::before {
+                content: '';
+                position: fixed;
+                top: 0; left: 0; right: 0; bottom: 0;
+                background-image: 
+                    radial-gradient(circle at 20% 80%, rgba(212, 175, 55, 0.1) 0%, transparent 50%),
+                    radial-gradient(circle at 80% 20%, rgba(155, 75, 82, 0.1) 0%, transparent 50%);
+                pointer-events: none;
+                z-index: -1;
+            }
+            
+            .dashboard { 
+                max-width: 680px; 
+                margin: 20px auto; 
+                background: var(--glass);
+                backdrop-filter: blur(20px);
+                border: 1px solid rgba(212, 175, 55, 0.2);
+                border-radius: 24px; 
+                box-shadow: 
+                    0 8px 32px var(--shadow-wine),
+                    0 0 0 1px rgba(212, 175, 55, 0.1);
+                padding: 2.5em 2.5em 2em 2.5em; 
+                color: var(--wine-dark);
+                position: relative;
+                overflow: hidden;
+            }
+            
+            .dashboard::before {
+                content: '';
+                position: absolute;
+                top: 0; left: 0; right: 0;
+                height: 4px;
+                background: linear-gradient(90deg, var(--wine-burgundy), var(--gold-accent), var(--wine-burgundy));
+                border-radius: 24px 24px 0 0;
+            }
+            
+            h1 { 
+                font-family: 'Playfair Display', serif;
+                color: var(--wine-dark); 
+                text-align: center; 
+                margin-bottom: 2em; 
+                letter-spacing: 1px; 
+                font-weight: 600;
+                font-size: 2.2em;
+                text-shadow: 0 2px 4px rgba(114, 47, 55, 0.1);
+                position: relative;
+            }
+            
+            h1::after {
+                content: '🍇';
+                position: absolute;
+                right: -40px;
+                top: 50%;
+                transform: translateY(-50%);
+                font-size: 0.8em;
+                opacity: 0.6;
+            }
+            
+            .cards { 
+                display: grid; 
+                grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+                gap: 1.5em; 
+                margin-bottom: 2em; 
+            }
+            
             .card {
-                flex: 1 1 180px; min-width: 160px; max-width: 220px;
-                background: #f8f6fc; border-radius: 12px; box-shadow: 0 1px 8px rgba(123,31,162,0.07);
-                padding: 1.2em 1em; display: flex; flex-direction: column; align-items: center; justify-content: center;
+                background: linear-gradient(135deg, rgba(255,255,255,0.9) 0%, rgba(247,231,206,0.8) 100%);
+                border: 1px solid rgba(212, 175, 55, 0.3);
+                border-radius: 16px; 
+                box-shadow: 
+                    0 4px 16px rgba(114, 47, 55, 0.1),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+                padding: 1.8em 1.5em; 
+                display: flex; 
+                flex-direction: column; 
+                align-items: center; 
+                justify-content: center;
+                transition: all 0.3s ease;
+                position: relative;
+                overflow: hidden;
             }
-            .card.wide { flex: 1 1 100%; max-width: none; }
-            .icon { margin-bottom: 0.5em; }
-            .value { color: #7b1fa2; font-size: 2.1em; font-weight: bold; margin-bottom: 0.2em; }
-            .label { font-weight: 500; color: #333; font-size: 1.1em; margin-bottom: 0.3em; }
+            
+            .card::before {
+                content: '';
+                position: absolute;
+                top: 0; left: 0;
+                width: 100%;
+                height: 2px;
+                background: linear-gradient(90deg, transparent, var(--gold-accent), transparent);
+                opacity: 0;
+                transition: opacity 0.3s ease;
+            }
+            
+            .card:hover {
+                transform: translateY(-2px);
+                box-shadow: 
+                    0 8px 24px rgba(114, 47, 55, 0.15),
+                    inset 0 1px 0 rgba(255, 255, 255, 0.7);
+            }
+            
+            .card:hover::before {
+                opacity: 1;
+            }
+            
+            .icon { 
+                margin-bottom: 0.8em; 
+                font-size: 2.5em;
+                filter: drop-shadow(0 2px 4px rgba(114, 47, 55, 0.2));
+            }
+            
+            .value { 
+                color: var(--wine-burgundy); 
+                font-size: 2.4em; 
+                font-weight: 700; 
+                margin-bottom: 0.3em;
+                font-family: 'Inter', sans-serif;
+                text-shadow: 0 1px 2px rgba(114, 47, 55, 0.1);
+            }
+            
+            .label { 
+                font-weight: 500; 
+                color: var(--wine-dark); 
+                font-size: 1.1em; 
+                margin-bottom: 0.5em;
+                text-align: center;
+            }
+            
             .badge {
-                display: inline-block; background: #7b1fa2; color: #fff; border-radius: 20px; padding: 0.3em 1em; font-size: 1em; font-weight: bold; margin-top: 0.3em;
+                display: inline-block; 
+                background: var(--wine-burgundy); 
+                color: #fff; 
+                border-radius: 20px; 
+                padding: 0.4em 1.2em; 
+                font-size: 0.9em; 
+                font-weight: 600; 
+                margin-top: 0.5em;
+                box-shadow: 0 2px 8px rgba(114, 47, 55, 0.3);
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
             }
-            .badge.cooling { background: #2196F3; }
-            .badge.idle { background: #4CAF50; }
-            .badge.manual { background: #FF9800; }
-            .error { color: #c62828; font-weight: bold; text-align: center; margin: 1em 0; }
-            .info-list { margin: 0 0 1.5em 0; padding: 0; list-style: none; }
-            .info-list li { margin: 0.5em 0; font-size: 1.1em; display: flex; align-items: center; }
-            .info-list .info-label { width: 120px; color: #555; font-weight: 500; }
-            .info-list .info-value { color: #7b1fa2; font-weight: 600; }
-            .wifi-icon { margin-right: 0.5em; }
+            
+            .badge.cooling { background: linear-gradient(135deg, #1976D2, #42A5F5); }
+            .badge.idle { background: linear-gradient(135deg, #388E3C, #66BB6A); }
+            .badge.manual { background: linear-gradient(135deg, var(--cork), #A0522D); }
+            
+            .error { 
+                color: #D32F2F; 
+                font-weight: bold; 
+                text-align: center; 
+                margin: 1em 0;
+                background: rgba(211, 47, 47, 0.1);
+                padding: 1em;
+                border-radius: 12px;
+                border: 1px solid rgba(211, 47, 47, 0.2);
+            }
+            
+            .info-list { 
+                margin: 0 0 2em 0; 
+                padding: 1.5em; 
+                list-style: none; 
+                background: rgba(255, 255, 255, 0.6);
+                border-radius: 16px;
+                border: 1px solid rgba(212, 175, 55, 0.2);
+                backdrop-filter: blur(10px);
+            }
+            
+            .info-list li { 
+                margin: 0.8em 0; 
+                font-size: 1em; 
+                display: flex; 
+                align-items: center;
+                padding: 0.5em 0;
+                border-bottom: 1px solid rgba(212, 175, 55, 0.1);
+            }
+            
+            .info-list li:last-child {
+                border-bottom: none;
+            }
+            
+            .info-list .info-label { 
+                width: 120px; 
+                color: var(--wine-dark); 
+                font-weight: 500; 
+            }
+            
+            .info-list .info-value { 
+                color: var(--wine-burgundy); 
+                font-weight: 600; 
+            }
+            
+            .wifi-icon { 
+                margin-right: 0.8em; 
+                color: var(--gold-accent);
+            }
+            
             .control-btn {
-                background: #4CAF50; color: white; border: none; padding: 10px 20px; border-radius: 8px;
-                cursor: pointer; font-size: 16px; margin: 5px; transition: background 0.3s;
+                background: linear-gradient(135deg, var(--wine-burgundy), var(--wine-light));
+                color: white; 
+                border: none; 
+                padding: 12px 24px; 
+                border-radius: 12px;
+                cursor: pointer; 
+                font-size: 16px; 
+                font-weight: 500;
+                margin: 6px; 
+                transition: all 0.3s ease;
+                box-shadow: 0 4px 12px rgba(114, 47, 55, 0.3);
+                text-transform: uppercase;
+                letter-spacing: 0.5px;
+                border: 1px solid rgba(212, 175, 55, 0.3);
             }
-            .control-btn:hover { background: #45a049; }
-            .control-btn.off { background: #f44336; }
-            .control-btn.off:hover { background: #d32f2f; }
-            .control-btn.secondary { background: #6c757d; }
-            .control-btn.secondary:hover { background: #545b62; }
-            .control-section { text-align: center; margin-top: 1.5em; padding-top: 1.5em; border-top: 1px solid #e0e0e0; }
-            .temp-control { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 1em 0; }
-            .temp-input { width: 80px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; text-align: center; font-size: 16px; }
-            .mode-switch { display: flex; gap: 10px; justify-content: center; margin: 1em 0; }
+            
+            .control-btn:hover { 
+                transform: translateY(-2px);
+                box-shadow: 0 6px 16px rgba(114, 47, 55, 0.4);
+                background: linear-gradient(135deg, var(--wine-light), var(--wine-burgundy));
+            }
+            
+            .control-btn.off { 
+                background: linear-gradient(135deg, #D32F2F, #F44336);
+            }
+            
+            .control-btn.off:hover { 
+                background: linear-gradient(135deg, #C62828, #D32F2F);
+            }
+            
+            .control-btn.secondary { 
+                background: linear-gradient(135deg, var(--cork), #A0522D);
+                opacity: 0.8;
+            }
+            
+            .control-btn.secondary:hover { 
+                opacity: 1;
+                background: linear-gradient(135deg, #A0522D, var(--cork));
+            }
+            
+            .control-section { 
+                text-align: center; 
+                margin-top: 2em; 
+                padding: 2em 1.5em 1em; 
+                background: rgba(255, 255, 255, 0.4);
+                border-radius: 20px;
+                border: 1px solid rgba(212, 175, 55, 0.2);
+                backdrop-filter: blur(10px);
+            }
+            
+            .control-section h3 {
+                font-family: 'Playfair Display', serif;
+                color: var(--wine-dark);
+                margin-bottom: 1.5em;
+                font-size: 1.5em;
+                font-weight: 600;
+            }
+            
+            .temp-control { 
+                display: flex; 
+                align-items: center; 
+                justify-content: center; 
+                gap: 12px; 
+                margin: 1.5em 0;
+                flex-wrap: wrap;
+            }
+            
+            .temp-input { 
+                width: 90px; 
+                padding: 12px; 
+                border: 2px solid rgba(212, 175, 55, 0.3); 
+                border-radius: 12px; 
+                text-align: center; 
+                font-size: 16px;
+                font-weight: 500;
+                background: rgba(255, 255, 255, 0.9);
+                color: var(--wine-dark);
+                transition: all 0.3s ease;
+            }
+            
+            .temp-input:focus {
+                outline: none;
+                border-color: var(--gold-accent);
+                box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.2);
+            }
+            
+            .mode-switch { 
+                display: flex; 
+                gap: 12px; 
+                justify-content: center; 
+                margin: 1.5em 0;
+                flex-wrap: wrap;
+            }
+            
+            @media (max-width: 768px) {
+                .dashboard {
+                    margin: 10px;
+                    padding: 2em 1.5em;
+                }
+                
+                .cards {
+                    grid-template-columns: 1fr;
+                }
+                
+                .temp-control {
+                    flex-direction: column;
+                    gap: 8px;
+                }
+                
+                .mode-switch {
+                    flex-direction: column;
+                    align-items: center;
+                }
+                
+                .control-btn {
+                    width: 200px;
+                }
+            }
         </style>
     </head>
     <body>
         <div class='dashboard'>
-            <h1>🍷 %DEVICE_NAME% Dashboard</h1>
+            <h1>🍷 %DEVICE_NAME% </h1>
             <ul class='info-list'>
                 <li><span class='wifi-icon'><svg width='22' height='22' fill='none' stroke='#7b1fa2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 10a21 21 0 0 1 22 0'/><path d='M5 14a15 15 0 0 1 14 0'/><path d='M9 18a7 7 0 0 1 6 0'/><circle cx='12' cy='21' r='1'/></svg></span><span class='info-label'>IP Address:</span> <span class='info-value'>%IP%</span></li>
                 <li><span class='info-label'>SSID:</span> <span class='info-value'>%SSID%</span></li>
@@ -369,7 +669,7 @@ void handleRoot() {
                 %CONTROLINFO%
             </div>
             <div class='control-section'>
-                <h3 style='color: #7b1fa2; margin-bottom: 1em;'>Temperature Control</h3>
+                <h3 style='color: #7b1fa2; margin-bottom: 1em;'>Climate Control</h3>
                 <div class='mode-switch'>
                     <button id='auto-btn' class='control-btn %AUTO_CLASS%' onclick='setControlMode("auto")'>
                         Automatic
@@ -508,11 +808,10 @@ void handleRoot() {
     String tempStatus = getTemperatureStatus(t);
     
     if (tempStatus == "Error") {
-        tempInfo = "<div class='card error'>DS18B20 Sensor: Error reading data</div>";
-    } else {
+        tempInfo = "<div class='card error'>DS18B20 Sensor: Error reading data</div>";    } else {
         tempInfo = "<div class='card'>"
             "<div class='icon'>🌡️</div>"
-            "<div class='label'>Current Temperature</div>"
+            "<div class='label'>Cellar Temperature</div>"
             "<div class='value'>" + String(t, 1) + " °C</div>"
             "<div class='badge'>" + tempStatus + "</div>"
             "</div>";
@@ -520,14 +819,14 @@ void handleRoot() {
     
     String targetInfo = "<div class='card'>"
         "<div class='icon'>🎯</div>"
-        "<div class='label'>Target Temperature</div>"
+        "<div class='label'>Optimal Temperature</div>"
         "<div class='value'>" + String(targetTemperature, 1) + " °C</div>"
-        "<div class='badge'>Setpoint</div>"
+        "<div class='badge'>Target</div>"
         "</div>";
     
     String controlInfo = "<div class='card'>"
         "<div class='icon'>⚙️</div>"
-        "<div class='label'>Control Status</div>"
+        "<div class='label'>Cooling System</div>"
         "<div class='value'>" + getControlStatus() + "</div>"
         "<div class='badge " + String(controlEnabled ? (coolingActive ? "cooling" : "idle") : "manual") + "'>" + 
         String(controlEnabled ? "Auto" : "Manual") + "</div>"
