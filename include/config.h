@@ -19,18 +19,26 @@
 #define TEMPERATURE_PRECISION 9
 #define SENSOR_READ_INTERVAL 2000   // Read sensor every 2 seconds
 
-// Temperature Thresholds (in Celsius)
-#define TEMP_COLD_THRESHOLD 10.0    // Below this is considered cold
-#define TEMP_WARM_THRESHOLD 20.0    // Above this is considered warm
+// Temperature Control Configuration
+#define DEFAULT_TARGET_TEMPERATURE 14.0  // Default wine storage temperature (°C)
+#define MIN_TARGET_TEMPERATURE 5.0       // Minimum settable temperature
+#define MAX_TARGET_TEMPERATURE 22.0      // Maximum settable temperature
+#define TEMPERATURE_HYSTERESIS 0.5       // Temperature deadband (±0.5°C)
+#define CONTROL_UPDATE_INTERVAL 5000     // Update control every 5 seconds
 
-// Relay Configuration
+// Temperature Thresholds (for display status)
+#define TEMP_COLD_THRESHOLD 10.0    // Below this is considered cold
+#define TEMP_WARM_THRESHOLD 16.0    // Above this is considered warm
+
+// Peltier/Relay Configuration
 #define RELAY_ACTIVE_LOW true       // Most relay modules are active-low
 #define RELAY_DEFAULT_STATE false   // Default relay state (OFF)
+#define PELTIER_CONTROL_NAME "Peltier Cooler"
 
 // Web Interface Configuration
-#define RELAY_CONTROL_NAME "Wine Fridge Control"
 #define ENABLE_API_ENDPOINTS true
 #define ENABLE_CORS_HEADERS true
+#define ENABLE_TEMPERATURE_CONTROL true  // Enable automatic temperature control
 
 // Serial Configuration
 #define SERIAL_BAUD_RATE 115200

@@ -1,21 +1,38 @@
-# ESP Wine Keeper
+# ESP Wine Cooler
 
-A wine fridge monitoring and control system based on ESP8266 with temperature sensing and relay control capabilities.
+A smart wine cooler monitoring and automatic temperature control system based on ESP8266 with DS18B20 temperature sensing and peltier cooling control.
 
 ## Features
 
-- **Temperature Monitoring**: DS18B20 sensor for accurate temperature readings
-- **Relay Control**: GPIO13 relay control for wine fridge management
-- **WiFi Configuration**: WiFiManager for easy network setup
-- **Web Interface**: Modern responsive dashboard for monitoring and control
-- **Real-time Control**: Toggle relay through web interface
+- **🌡️ Temperature Monitoring**: Precise DS18B20 sensor for accurate readings
+- **❄️ Automatic Temperature Control**: Set target temperature with hysteresis control  
+- **⚡ Peltier Cooling Control**: Relay-controlled peltier cell for efficient cooling
+- **📱 Modern Web Interface**: Responsive dashboard for monitoring and control
+- **🔧 Manual Override**: Switch between automatic and manual control modes
+- **📡 WiFi Configuration**: Easy setup with WiFiManager captive portal
+- **🔌 RESTful API**: Complete API for automation and integration
+
+## Temperature Control
+
+### Automatic Mode
+- **Target Range**: 5°C to 20°C (ideal for wine storage)
+- **Hysteresis Control**: ±0.5°C deadband prevents frequent cycling
+- **Smart Logic**: Cooling starts when temp exceeds target + 0.5°C
+- **Energy Efficient**: Cooling stops when temp drops below target - 0.5°C
+
+### Wine Storage Temperatures
+- **Red Wines**: 14-18°C (Bordeaux, Cabernet, Merlot)
+- **White Wines**: 7-10°C (Chardonnay, Sauvignon Blanc)  
+- **Sparkling Wines**: 6-8°C (Champagne, Prosecco)
+- **General Storage**: 12°C (optimal for most wines)
 
 ## Hardware Requirements
 
-- ESP8266 board (NodeMCU v2 recommended)
-- DS18B20 temperature sensor
-- Relay module (connected to GPIO13)
-- Wine fridge or cooling system
+- **ESP8266 board** (NodeMCU v2 recommended)
+- **DS18B20 temperature sensor** with 4.7kΩ pull-up resistor
+- **Relay module** (active-low compatible)
+- **Peltier cooler** (TEC) with power supply
+- **Wine storage container** or cooler housing
 
 ## Pin Configuration
 
@@ -41,12 +58,35 @@ A wine fridge monitoring and control system based on ESP8266 with temperature se
 
 ## Web Interface Features
 
-- **Temperature Display**: Current temperature with visual indicators (Cold/OK/Warm)
-- **Network Information**: IP address, SSID, and signal strength
-- **Relay Control**: Toggle wine fridge on/off with immediate feedback
-- **Responsive Design**: Works on desktop and mobile devices
+- **🌡️ Temperature Display**: Current temperature with visual status indicators  
+- **🎯 Target Setting**: Adjustable setpoint with range validation (5-20°C)
+- **⚙️ Control Mode**: Switch between automatic and manual operation
+- **❄️ Cooling Status**: Real-time indication of peltier cooler state
+- **📡 Network Information**: IP address, SSID, and signal strength
+- **📱 Responsive Design**: Works seamlessly on desktop and mobile devices
 
 ## API Endpoints
+
+### Temperature Control
+- `POST /settemp` - Set target temperature (5°C - 20°C)
+- `POST /control` - Switch between automatic/manual modes
+- `GET /api/status` - Get complete system status (temperature, control, relay)
+
+### Legacy/Manual Control  
+- `POST /relay` - Manual relay control (manual mode only)
+- `GET /api/relay` - Get relay status
+
+### Examples
+```bash
+# Set wine storage temperature to 12°C
+curl -X POST http://192.168.1.100/settemp -d "temperature=12.0"
+
+# Enable automatic temperature control
+curl -X POST http://192.168.1.100/control -d "mode=auto"
+
+# Get complete status
+curl http://192.168.1.100/api/status
+```
 
 - `GET /`: Main dashboard
 - `POST /relay`: Control relay state (parameter: `state=1` or `state=0`)

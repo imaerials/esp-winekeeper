@@ -11,12 +11,21 @@ DallasTemperature sensors(&oneWire);
 
 ESP8266WebServer server(WEB_SERVER_PORT);
 
+// Temperature control variables
+float targetTemperature = DEFAULT_TARGET_TEMPERATURE;
+bool controlEnabled = ENABLE_TEMPERATURE_CONTROL;
+bool coolingActive = false;
+unsigned long lastControlUpdate = 0;
+
 // Relay control variables
 bool relay_state = RELAY_DEFAULT_STATE;
-String relay_name = RELAY_CONTROL_NAME;
+String relay_name = PELTIER_CONTROL_NAME;
 
 // Sensor variables
 unsigned long lastSensorRead = 0;
+
+// Function declarations
+String getControlStatus();
 
 // Temperature reading with validation
 float readTemperature() {
@@ -137,6 +146,12 @@ void handleRelayControl() {
         return;
     }
     
+    // Prevent manual relay control when in automatic mode
+    if (controlEnabled) {
+        server.send(400, "application/json", "{\"error\":\"Cannot control relay in automatic mode\"}");
+        return;
+    }
+    
     if (!server.hasArg("state")) {
         server.send(400, "application/json", "{\"error\":\"Missing state parameter\"}");
         return;
@@ -173,6 +188,121 @@ void handleApiRelay() {
     server.send(200, "application/json", response);
 }
 
+void handleSetTemperature() {
+    if (server.method() != HTTP_POST) {
+        server.send(405, "text/plain", "Method Not Allowed");
+        return;
+    }
+    
+    if (!server.hasArg("temperature")) {
+        server.send(400, "application/json", "{\"error\":\"Missing temperature parameter\"}");
+        return;
+    }
+    
+    float newTemp = server.arg("temperature").toFloat();
+    
+    // Validate temperature range
+    if (newTemp < MIN_TARGET_TEMPERATURE || newTemp > MAX_TARGET_TEMPERATURE) {
+        JsonDocument doc;
+        doc["error"] = "Temperature out of range";
+        doc["min"] = MIN_TARGET_TEMPERATURE;
+        doc["max"] = MAX_TARGET_TEMPERATURE;
+        
+        String response;
+        serializeJson(doc, response);
+        server.send(400, "application/json", response);
+        return;
+    }
+    
+    targetTemperature = newTemp;
+    
+    if (ENABLE_DEBUG_OUTPUT) {
+        Serial.printf("🎯 Target temperature set to: %.1f°C\n", targetTemperature);
+    }
+    
+    // Return success response
+    JsonDocument doc;
+    doc["success"] = true;
+    doc["targetTemperature"] = targetTemperature;
+    doc["min"] = MIN_TARGET_TEMPERATURE;
+    doc["max"] = MAX_TARGET_TEMPERATURE;
+    
+    String response;
+    serializeJson(doc, response);
+    server.send(200, "application/json", response);
+}
+
+void handleControlMode() {
+    if (server.method() != HTTP_POST) {
+        server.send(405, "text/plain", "Method Not Allowed");
+        return;
+    }
+    
+    if (!server.hasArg("mode")) {
+        server.send(400, "application/json", "{\"error\":\"Missing mode parameter\"}");
+        return;
+    }
+    
+    String mode = server.arg("mode");
+    bool newControlEnabled = (mode == "auto" || mode == "automatic");
+    
+    if (controlEnabled != newControlEnabled) {
+        controlEnabled = newControlEnabled;
+        
+        if (!controlEnabled) {
+            // If switching to manual, turn off cooling
+            setRelay(false);
+            coolingActive = false;
+        }
+        
+        if (ENABLE_DEBUG_OUTPUT) {
+            Serial.printf("🔧 Control mode: %s\n", controlEnabled ? "Automatic" : "Manual");
+        }
+    }
+    
+    // Return success response
+    JsonDocument doc;
+    doc["success"] = true;
+    doc["mode"] = controlEnabled ? "automatic" : "manual";
+    
+    String response;
+    serializeJson(doc, response);
+    server.send(200, "application/json", response);
+}
+
+void handleApiStatus() {
+    JsonDocument doc;
+    
+    float currentTemp = readTemperature();
+      // Temperature info
+    JsonObject temp = doc["temperature"].to<JsonObject>();
+    if (isnan(currentTemp)) {
+        temp["current"] = "null";
+    } else {
+        temp["current"] = currentTemp;
+    }
+    temp["target"] = targetTemperature;
+    temp["min"] = MIN_TARGET_TEMPERATURE;
+    temp["max"] = MAX_TARGET_TEMPERATURE;
+    temp["status"] = getTemperatureStatus(currentTemp);
+    
+    // Control info
+    JsonObject control = doc["control"].to<JsonObject>();
+    control["enabled"] = controlEnabled;
+    control["status"] = getControlStatus();
+    control["hysteresis"] = TEMPERATURE_HYSTERESIS;
+    
+    // Relay info
+    JsonObject relay = doc["relay"].to<JsonObject>();
+    relay["pin"] = RELAY_PIN;
+    relay["state"] = relay_state;
+    relay["name"] = relay_name;
+    
+    String response;
+    serializeJson(doc, response);
+    server.send(200, "application/json", response);
+}
+
 void handleRoot() {
     float t = readTemperature();
     String html = R"rawliteral(
@@ -181,10 +311,10 @@ void handleRoot() {
     <head>
         <meta charset='UTF-8'>
         <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-        <title>Wine Fridge Dashboard</title>
+        <title>Wine Cooler Dashboard</title>
         <style>
             body { font-family: 'Segoe UI', Arial, sans-serif; background: linear-gradient(120deg, #f4f4f9 60%, #ede7f6 100%); color: #222; margin: 0; padding: 0; }
-            .dashboard { max-width: 500px; margin: 40px auto; background: #fff; border-radius: 18px; box-shadow: 0 4px 24px rgba(123,31,162,0.10); padding: 2.5em 2em 2em 2em; }
+            .dashboard { max-width: 600px; margin: 40px auto; background: #fff; border-radius: 18px; box-shadow: 0 4px 24px rgba(123,31,162,0.10); padding: 2.5em 2em 2em 2em; }
             h1 { color: #7b1fa2; text-align: center; margin-bottom: 2em; letter-spacing: 1px; }
             .cards { display: flex; flex-wrap: wrap; gap: 1.5em; justify-content: center; margin-bottom: 2em; }
             .card {
@@ -192,12 +322,16 @@ void handleRoot() {
                 background: #f8f6fc; border-radius: 12px; box-shadow: 0 1px 8px rgba(123,31,162,0.07);
                 padding: 1.2em 1em; display: flex; flex-direction: column; align-items: center; justify-content: center;
             }
+            .card.wide { flex: 1 1 100%; max-width: none; }
             .icon { margin-bottom: 0.5em; }
             .value { color: #7b1fa2; font-size: 2.1em; font-weight: bold; margin-bottom: 0.2em; }
             .label { font-weight: 500; color: #333; font-size: 1.1em; margin-bottom: 0.3em; }
             .badge {
                 display: inline-block; background: #7b1fa2; color: #fff; border-radius: 20px; padding: 0.3em 1em; font-size: 1em; font-weight: bold; margin-top: 0.3em;
             }
+            .badge.cooling { background: #2196F3; }
+            .badge.idle { background: #4CAF50; }
+            .badge.manual { background: #FF9800; }
             .error { color: #c62828; font-weight: bold; text-align: center; margin: 1em 0; }
             .info-list { margin: 0 0 1.5em 0; padding: 0; list-style: none; }
             .info-list li { margin: 0.5em 0; font-size: 1.1em; display: flex; align-items: center; }
@@ -211,12 +345,17 @@ void handleRoot() {
             .control-btn:hover { background: #45a049; }
             .control-btn.off { background: #f44336; }
             .control-btn.off:hover { background: #d32f2f; }
+            .control-btn.secondary { background: #6c757d; }
+            .control-btn.secondary:hover { background: #545b62; }
             .control-section { text-align: center; margin-top: 1.5em; padding-top: 1.5em; border-top: 1px solid #e0e0e0; }
+            .temp-control { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 1em 0; }
+            .temp-input { width: 80px; padding: 8px; border: 1px solid #ddd; border-radius: 4px; text-align: center; font-size: 16px; }
+            .mode-switch { display: flex; gap: 10px; justify-content: center; margin: 1em 0; }
         </style>
     </head>
     <body>
         <div class='dashboard'>
-            <h1>%DEVICE_NAME% Dashboard</h1>
+            <h1>🍷 %DEVICE_NAME% Dashboard</h1>
             <ul class='info-list'>
                 <li><span class='wifi-icon'><svg width='22' height='22' fill='none' stroke='#7b1fa2' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M1 10a21 21 0 0 1 22 0'/><path d='M5 14a15 15 0 0 1 14 0'/><path d='M9 18a7 7 0 0 1 6 0'/><circle cx='12' cy='21' r='1'/></svg></span><span class='info-label'>IP Address:</span> <span class='info-value'>%IP%</span></li>
                 <li><span class='info-label'>SSID:</span> <span class='info-value'>%SSID%</span></li>
@@ -225,27 +364,86 @@ void handleRoot() {
             </ul>
             <div class='cards'>
                 %TEMPINFO%
+                %TARGETINFO%
+                %CONTROLINFO%
             </div>
             <div class='control-section'>
-                <h3 style='color: #7b1fa2; margin-bottom: 1em;'>Relay Control</h3>
-                <button id='relay-btn' class='control-btn %RELAY_CLASS%' onclick='toggleRelay()'>
-                    %RELAY_NAME%: %RELAY_STATE%
-                </button>
+                <h3 style='color: #7b1fa2; margin-bottom: 1em;'>Temperature Control</h3>
+                <div class='mode-switch'>
+                    <button id='auto-btn' class='control-btn %AUTO_CLASS%' onclick='setControlMode("auto")'>
+                        Automatic
+                    </button>
+                    <button id='manual-btn' class='control-btn %MANUAL_CLASS%' onclick='setControlMode("manual")'>
+                        Manual
+                    </button>
+                </div>
+                <div class='temp-control'>
+                    <label for='target-temp'>Target:</label>
+                    <input type='number' id='target-temp' class='temp-input' value='%TARGET_TEMP%' min='%MIN_TEMP%' max='%MAX_TEMP%' step='0.5'>
+                    <span>°C</span>
+                    <button class='control-btn' onclick='setTargetTemperature()'>Set</button>
+                </div>
+                <div id='manual-controls' style='%MANUAL_STYLE%'>
+                    <button id='relay-btn' class='control-btn %RELAY_CLASS%' onclick='toggleRelay()'>
+                        %RELAY_NAME%: %RELAY_STATE%
+                    </button>
+                </div>
             </div>
         </div>
         <script>
+            let controlMode = '%CONTROL_MODE%';
+            
+            function setControlMode(mode) {
+                fetch('/control', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: 'mode=' + mode
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        controlMode = data.mode;
+                        updateModeButtons(data.mode);
+                        console.log('Control mode:', data.mode);
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+            }
+            
+            function setTargetTemperature() {
+                const temp = document.getElementById('target-temp').value;
+                fetch('/settemp', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: 'temperature=' + temp
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        console.log('Target temperature set to:', data.targetTemperature);
+                        setTimeout(() => location.reload(), 1000);
+                    } else {
+                        alert('Error: ' + data.error);
+                    }
+                })
+                .catch(error => console.error('Error:', error));
+            }
+            
             function toggleRelay() {
+                if (controlMode === 'automatic') {
+                    alert('Switch to manual mode to control relay directly');
+                    return;
+                }
+                
                 const btn = document.getElementById('relay-btn');
                 btn.disabled = true;
                 const currentState = btn.classList.contains('off') ? false : true;
                 const newState = !currentState;
                 
-                const formData = new FormData();
-                formData.append('state', newState ? '1' : '0');
-                
                 fetch('/relay', {
                     method: 'POST',
-                    body: formData
+                    headers: {'Content-Type': 'application/x-www-form-urlencoded'},
+                    body: 'state=' + (newState ? '1' : '0')
                 })
                 .then(response => response.json())
                 .then(data => {
@@ -263,6 +461,22 @@ void handleRoot() {
                 });
             }
             
+            function updateModeButtons(mode) {
+                const autoBtn = document.getElementById('auto-btn');
+                const manualBtn = document.getElementById('manual-btn');
+                const manualControls = document.getElementById('manual-controls');
+                
+                if (mode === 'automatic') {
+                    autoBtn.classList.remove('secondary');
+                    manualBtn.classList.add('secondary');
+                    manualControls.style.display = 'none';
+                } else {
+                    autoBtn.classList.add('secondary');
+                    manualBtn.classList.remove('secondary');
+                    manualControls.style.display = 'block';
+                }
+            }
+            
             function updateRelayButton(state) {
                 const btn = document.getElementById('relay-btn');
                 if (state) {
@@ -273,11 +487,22 @@ void handleRoot() {
                     btn.textContent = '%RELAY_NAME%: OFF';
                 }
             }
+            
+            // Auto-refresh every 30 seconds
+            setInterval(() => {
+                fetch('/api/status')
+                .then(response => response.json())
+                .then(data => {
+                    // Update display with fresh data
+                    console.log('Status update:', data);
+                })
+                .catch(error => console.error('Auto-refresh error:', error));
+            }, 30000);
         </script>
     </body>
     </html>
     )rawliteral";
-    
+      
     String tempInfo;
     String tempStatus = getTemperatureStatus(t);
     
@@ -285,14 +510,27 @@ void handleRoot() {
         tempInfo = "<div class='card error'>DS18B20 Sensor: Error reading data</div>";
     } else {
         tempInfo = "<div class='card'>"
-            "<div class='icon'>"
-            "<img src='https://img.icons8.com/fluency/48/000000/temperature.png' alt='Temperature' width='48' height='48'>"
-            "</div>"
-            "<div class='label'>Temperature</div>"
-            "<div class='value'>" + String(t, 1) + " &deg;C</div>"
+            "<div class='icon'>🌡️</div>"
+            "<div class='label'>Current Temperature</div>"
+            "<div class='value'>" + String(t, 1) + " °C</div>"
             "<div class='badge'>" + tempStatus + "</div>"
             "</div>";
     }
+    
+    String targetInfo = "<div class='card'>"
+        "<div class='icon'>🎯</div>"
+        "<div class='label'>Target Temperature</div>"
+        "<div class='value'>" + String(targetTemperature, 1) + " °C</div>"
+        "<div class='badge'>Setpoint</div>"
+        "</div>";
+    
+    String controlInfo = "<div class='card'>"
+        "<div class='icon'>⚙️</div>"
+        "<div class='label'>Control Status</div>"
+        "<div class='value'>" + getControlStatus() + "</div>"
+        "<div class='badge " + String(controlEnabled ? (coolingActive ? "cooling" : "idle") : "manual") + "'>" + 
+        String(controlEnabled ? "Auto" : "Manual") + "</div>"
+        "</div>";
     
     html.replace("%DEVICE_NAME%", DEVICE_NAME);
     html.replace("%IP%", WiFi.localIP().toString());
@@ -300,11 +538,83 @@ void handleRoot() {
     html.replace("%RSSI%", String(WiFi.RSSI()));
     html.replace("%VERSION%", DEVICE_VERSION);
     html.replace("%TEMPINFO%", tempInfo);
+    html.replace("%TARGETINFO%", targetInfo);
+    html.replace("%CONTROLINFO%", controlInfo);
+    html.replace("%TARGET_TEMP%", String(targetTemperature, 1));
+    html.replace("%MIN_TEMP%", String(MIN_TARGET_TEMPERATURE, 1));
+    html.replace("%MAX_TEMP%", String(MAX_TARGET_TEMPERATURE, 1));
     html.replace("%RELAY_NAME%", relay_name);
     html.replace("%RELAY_STATE%", relay_state ? "ON" : "OFF");
     html.replace("%RELAY_CLASS%", relay_state ? "" : "off");
+    html.replace("%CONTROL_MODE%", controlEnabled ? "automatic" : "manual");
+    html.replace("%AUTO_CLASS%", controlEnabled ? "" : "secondary");
+    html.replace("%MANUAL_CLASS%", controlEnabled ? "secondary" : "");
+    html.replace("%MANUAL_STYLE%", controlEnabled ? "display: none;" : "display: block;");
     
     server.send(200, "text/html", html);
+}
+
+// Temperature Control Logic
+void updateTemperatureControl() {
+    if (!controlEnabled) return;
+    
+    unsigned long currentTime = millis();
+    if (currentTime - lastControlUpdate < CONTROL_UPDATE_INTERVAL) {
+        return; // Not time to update yet
+    }
+    
+    lastControlUpdate = currentTime;
+    float currentTemp = readTemperature();
+    
+    // Skip control if temperature reading is invalid
+    if (isnan(currentTemp) || currentTemp == DEVICE_DISCONNECTED_C) {
+        if (ENABLE_DEBUG_OUTPUT) {
+            Serial.println("⚠️  Temperature control skipped - invalid sensor reading");
+        }
+        return;
+    }
+    
+    // Hysteresis control logic
+    bool shouldCool = false;
+    
+    if (!coolingActive) {
+        // Start cooling if temperature is above target + hysteresis
+        if (currentTemp > targetTemperature + TEMPERATURE_HYSTERESIS) {
+            shouldCool = true;
+            coolingActive = true;
+            if (ENABLE_DEBUG_OUTPUT) {
+                Serial.printf("❄️  Starting cooling: %.1f°C > %.1f°C (target + hysteresis)\n", 
+                             currentTemp, targetTemperature + TEMPERATURE_HYSTERESIS);
+            }
+        }
+    } else {
+        // Stop cooling if temperature is below target - hysteresis
+        if (currentTemp < targetTemperature - TEMPERATURE_HYSTERESIS) {
+            shouldCool = false;
+            coolingActive = false;
+            if (ENABLE_DEBUG_OUTPUT) {
+                Serial.printf("🔥 Stopping cooling: %.1f°C < %.1f°C (target - hysteresis)\n", 
+                             currentTemp, targetTemperature - TEMPERATURE_HYSTERESIS);
+            }
+        } else {
+            shouldCool = true; // Continue cooling
+        }
+    }
+    
+    // Update relay state if needed
+    if (shouldCool != relay_state) {
+        setRelay(shouldCool);
+        if (ENABLE_DEBUG_OUTPUT) {
+            Serial.printf("🌡️  Temperature: %.1f°C | Target: %.1f°C | Cooling: %s\n", 
+                         currentTemp, targetTemperature, shouldCool ? "ON" : "OFF");
+        }
+    }
+}
+
+String getControlStatus() {
+    if (!controlEnabled) return "Manual";
+    if (coolingActive) return "Cooling";
+    return "Idle";
 }
 
 // Configuration validation
@@ -377,11 +687,16 @@ void setup() {
     
     sensors.begin();
     printSensorDebug();
-    
-    // Setup web server routes
+      // Setup web server routes
     server.on("/", handleRoot);
     server.on("/relay", HTTP_POST, handleRelayControl);
+    server.on("/settemp", HTTP_POST, handleSetTemperature);
+    server.on("/control", HTTP_POST, handleControlMode);
     server.on("/api/relay", HTTP_GET, handleApiRelay);
+    server.on("/api/status", HTTP_GET, handleApiStatus);
+    server.on("/api/temperature/set", HTTP_POST, handleSetTemperature);
+    server.on("/api/control/mode", HTTP_POST, handleControlMode);
+    server.on("/api/status", HTTP_GET, handleApiStatus);
       server.begin();
     if (ENABLE_DEBUG_OUTPUT) {
         Serial.printf("🌐 Web server started on port %d\n", WEB_SERVER_PORT);
@@ -395,5 +710,7 @@ void setup() {
 
 void loop() {
     server.handleClient();
-    // Main code here
+    
+    // Update automatic temperature control
+    updateTemperatureControl();
 }
