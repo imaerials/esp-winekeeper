@@ -1,6 +1,7 @@
 #include <ESP8266WiFi.h>
 #include <WiFiManager.h>
 #include <ESP8266WebServer.h>
+#include <ESP8266mDNS.h>
 #include <OneWire.h>
 #include <DallasTemperature.h>
 #include <ArduinoJson.h>
@@ -681,12 +682,35 @@ void setup() {
             Serial.printf("📊 Signal: %d dBm\n", WiFi.RSSI());
         }
     }
-    
-    // Initialize GPIO pins
+      // Initialize GPIO pins
     initializeGPIO();
     
     sensors.begin();
     printSensorDebug();
+    
+    // Initialize mDNS service for Home Assistant discovery
+    if (MDNS.begin("winekeeper")) {
+        if (ENABLE_DEBUG_OUTPUT) {
+            Serial.println("✅ mDNS responder started");
+            Serial.println("🔍 Device discoverable as 'winekeeper.local'");
+        }
+        
+        // Add HTTP service for discovery
+        MDNS.addService("http", "tcp", WEB_SERVER_PORT);
+        MDNS.addServiceTxt("http", "tcp", "device_type", "wine_controller");
+        MDNS.addServiceTxt("http", "tcp", "manufacturer", "custom");
+        MDNS.addServiceTxt("http", "tcp", "model", "ESP8266_Wine_Keeper");
+        MDNS.addServiceTxt("http", "tcp", "version", DEVICE_VERSION);
+        MDNS.addServiceTxt("http", "tcp", "api_endpoints", "/api/status,/api/relay");
+        
+        if (ENABLE_DEBUG_OUTPUT) {
+            Serial.println("📡 mDNS service registered with metadata");
+        }
+    } else {
+        if (ENABLE_DEBUG_OUTPUT) {
+            Serial.println("❌ Error setting up mDNS responder");
+        }
+    }
       // Setup web server routes
     server.on("/", handleRoot);
     server.on("/relay", HTTP_POST, handleRelayControl);
@@ -710,6 +734,7 @@ void setup() {
 
 void loop() {
     server.handleClient();
+    MDNS.update(); // Keep mDNS service alive
     
     // Update automatic temperature control
     updateTemperatureControl();
