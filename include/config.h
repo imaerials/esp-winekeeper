@@ -7,8 +7,8 @@
 #define WEB_SERVER_PORT 80
 
 // WiFi Configuration
-#define AP_SSID "WineFridge-AP"
-#define AP_PASSWORD "winekeeper123"
+#define AP_SSID "WineGuardian-AP"
+#define AP_PASSWORD "wineguardian123"
 #define CONFIG_PORTAL_TIMEOUT 300000  // 5 minutes in milliseconds
 
 // GPIO Pin Definitions
@@ -33,7 +33,7 @@
 // Peltier/Relay Configuration
 #define RELAY_ACTIVE_LOW false      // Relay module is active-high (fixed: was inverted)
 #define RELAY_DEFAULT_STATE false   // Default relay state (OFF)
-#define PELTIER_CONTROL_NAME "Peltier Cooler"
+#define PELTIER_CONTROL_NAME "Cooling Device"
 
 // Web Interface Configuration
 #define ENABLE_API_ENDPOINTS true
