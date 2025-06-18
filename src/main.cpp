@@ -322,7 +322,7 @@ void handleRoot() {
     <head>
         <meta charset='UTF-8'>
         <meta name='viewport' content='width=device-width, initial-scale=1.0'>
-        <title>🍷 Wine Cellar Controller</title>        <style>
+        <title>🍷 Wine Guardian</title>        <style>
             /* Performance-optimized CSS - Visual effects removed */
             
             :root {
